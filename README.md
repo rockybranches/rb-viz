@@ -118,12 +118,19 @@ uv add "rb-viz[all] @ git+https://github.com/rockybranches/rb-viz"   # or [plotl
 | `rb_viz.web` | `asset("rb-viz.css" \| "rb-viz.js")`, `standalone_page()`, `json_for_script()`, `cdn_url()`, `cdn_integrity()`, `cdn_tags()` |
 
 ```python
-import pandas as pd
+import polars as pl
 from rb_viz import figures
 
-fig = figures.ranked_bars(pd.Series({"As": 0.41, "Sb": 0.37, "Hg": 0.12}), xlabel="R² with Au", annotate_from=0.1)
+r2 = pl.DataFrame({"element": ["As", "Sb", "Hg"], "r2": [0.41, 0.37, 0.12]})
+fig = figures.ranked_bars(r2, xlabel="R² with Au", annotate_from=0.1)
 fig.savefig("r2.png")
 ```
+
+Tables are polars DataFrames. Where a figure needs a name for each row (the bars of `ranked_bars`,
+the holes of `stacked_share_bars`, the lines of `line_series`, the rows of a correlation matrix,
+the slices of `share_pie`), the names are a column of the table: the one you pass as `label=`, or
+the first column when it holds text. `holes_3d` reads the hole id of each collar from the same
+column name as in the intervals (`hole="hole"`). Missing values can be null or NaN.
 
 A dashboard in one HTML file, written from Python with the JavaScript components (your script
 gets `RBViz`, your data as `DATA`, and the empty `app` element):

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Python: the figure functions take polars tables instead of pandas ones, and `polars` replaces
+  `pandas` in the dependencies. Row names that used to be the pandas index are now a column: the
+  one passed as `label=`, or the first column when it holds text. This affects
+  `figures.ranked_bars`, `line_series` and `correlation_heatmap`, and `interactive.ranked_bars`,
+  `correlation_heatmap`, `stacked_share_bars` and `share_pie` (now a two-column table of part and
+  value). `line_series` reads its x values from the names of the value columns.
+  `interactive.holes_3d` reads each collar's hole id from the `hole` column. The figures drawn
+  from the same numbers are unchanged.
+- Python: the `plotly` extra needs plotly 6 or newer, which reads polars tables directly.
+- `rb_viz.maps` is unchanged: it takes GeoPandas objects, which are built on pandas.
+
 ## 0.3.0
 
 rb-viz can be loaded from a CDN: jsDelivr serves each release from this repository's tag at

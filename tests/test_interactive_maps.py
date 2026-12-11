@@ -1,10 +1,16 @@
 import numpy as np
-import pandas as pd
+import polars as pl
 import pytest
 
 from rb_viz import interactive, maps
 
-WEIGHTS = pd.DataFrame({"As": [0.7, 0.1], "Sb": [0.2, 0.3], "Hg": [0.1, 0.6]}, index=["R1", "R9"])
+WEIGHTS = pl.DataFrame({"hole": ["R1", "R9"], "As": [0.7, 0.1], "Sb": [0.2, 0.3], "Hg": [0.1, 0.6]})
+
+
+def shares_of(hole: str) -> pl.DataFrame:
+    """One hole's row of WEIGHTS as a two-column table: element, weight."""
+    row = WEIGHTS.filter(pl.col("hole") == hole).drop("hole")
+    return pl.DataFrame({"element": row.columns, "weight": list(row.row(0))})
 
 
 def test_stacked_share_bars():
@@ -16,22 +22,28 @@ def test_stacked_share_bars():
     by_name = {t.name: dict(zip(t.x, t.y)) for t in fig.data}
     assert by_name["Hg"]["R9"] == pytest.approx(0.6)
     assert len({t.marker.color for t in fig.data}) == 3
+    default = interactive.stacked_share_bars(WEIGHTS, label="hole")
+    assert list(default.layout.xaxis.categoryarray) == ["R1", "R9"]
 
 
 def test_share_pie_is_stable_across_holes():
-    a = interactive.share_pie(WEIGHTS.loc["R1"], title="Hole R1")
-    b = interactive.share_pie(WEIGHTS.loc["R9"])
+    a = interactive.share_pie(shares_of("R1"), title="Hole R1")
+    b = interactive.share_pie(shares_of("R9"))
     assert list(a.data[0].labels) == ["As", "Hg", "Sb"]
     assert list(a.data[0].marker.colors) == list(b.data[0].marker.colors)
     assert a.layout.title.text == "Hole R1"
+    assert dict(zip(a.data[0].labels, a.data[0].values)) == pytest.approx({"As": 0.7, "Sb": 0.2, "Hg": 0.1})
+    with pytest.raises(ValueError, match="one value column"):
+        interactive.share_pie(WEIGHTS)
 
 
 def test_correlation_heatmap_and_ranked_bars():
-    corr = pd.DataFrame([[1.0, -0.5], [-0.5, 1.0]], index=["Au", "Ag"], columns=["Au", "Ag"])
+    corr = pl.DataFrame({"Au": [1.0, -0.5], "Ag": [-0.5, 1.0]})
     heat = interactive.correlation_heatmap(corr)
     assert (heat.data[0].zmin, heat.data[0].zmax) == (-1, 1)
+    assert list(heat.data[0].x) == ["Au", "Ag"] and list(heat.data[0].y) == ["Au", "Ag"]
     assert heat.layout.yaxis.autorange == "reversed"
-    bars = interactive.ranked_bars(pd.Series({"As": 0.5, "Sb": 0.9, "Hg": np.nan}), limit=1)
+    bars = interactive.ranked_bars(pl.DataFrame({"element": ["As", "Sb", "Hg"], "r2": [0.5, 0.9, np.nan]}), limit=1)
     assert list(bars.data[0].y) == ["Sb"]
 
 
@@ -59,13 +71,13 @@ def test_cluster_marker_map(tmp_path):
 @pytest.fixture
 def samples():
     rng = np.random.default_rng(2)
-    df = pd.DataFrame({"hole": ["R1"] * 20 + ["R9"] * 20, "from": np.tile(np.arange(0, 100, 5.0), 2),
-                       "sample": [f"s{i}" for i in range(40)], "Au": rng.lognormal(-3, 1, 40), "Ag": rng.lognormal(0, 1, 40),
+    au, ag = rng.lognormal(-3, 1, 40), rng.lognormal(0, 1, 40)
+    au[0] = 0.0
+    ag[1] = np.nan
+    df = pl.DataFrame({"hole": ["R1"] * 20 + ["R9"] * 20, "from": np.tile(np.arange(0, 100, 5.0), 2),
+                       "sample": [f"s{i}" for i in range(40)], "Au": au, "Ag": ag,
                        "lith": ["Shale"] * 10 + ["Chert"] * 10 + ["Basalt"] * 20})
-    df["to"] = df["from"] + 5
-    df.loc[0, "Au"] = 0.0
-    df.loc[1, "Ag"] = np.nan
-    return df
+    return df.with_columns((pl.col("from") + 5).alias("to"))
 
 
 def test_cross_plot_highlights_and_drops_unusable_points(samples):
@@ -78,7 +90,8 @@ def test_cross_plot_highlights_and_drops_unusable_points(samples):
 
 
 def test_log_histogram(samples):
-    fig = interactive.log_histogram({"Others": samples.loc[samples.hole == "R1", "Au"], "R9": samples.loc[samples.hole == "R9", "Au"]},
+    fig = interactive.log_histogram({"Others": samples.filter(pl.col("hole") == "R1")["Au"],
+                                     "R9": samples.filter(pl.col("hole") == "R9")["Au"]},
                                     title="Au (g/t)", bin_size=0.1)
     assert len(fig.data[0].x) == 19            # the zero is left out
     assert fig.data[0].marker.color != fig.data[1].marker.color
@@ -88,7 +101,7 @@ def test_log_histogram(samples):
 
 
 def test_interactive_strip_log(samples):
-    hole = samples[samples.hole == "R1"]
+    hole = samples.filter(pl.col("hole") == "R1")
     fig = interactive.strip_log(hole, ["Au", "Ag"], category="lith", log=True, depth_label="Depth (ft)")
     fills = [t for t in fig.data if t.type == "scatter" and t.fill]
     assert len(fills) == 1 + 2                  # Au in one run; Ag split in two by its missing value
@@ -102,8 +115,8 @@ def test_interactive_strip_log(samples):
 
 
 def test_holes_3d(samples):
-    collars = pd.DataFrame({"x": [0.0, 100.0], "y": [0.0, 0.0], "z": [1000.0, 1000.0], "azimuth": [0.0, 90.0],
-                            "inclination": [90.0, 0.0], "length": [100.0, 100.0]}, index=["R1", "R9"])
+    collars = pl.DataFrame({"hole": ["R1", "R9"], "x": [0.0, 100.0], "y": [0.0, 0.0], "z": [1000.0, 1000.0],
+                            "azimuth": [0.0, 90.0], "inclination": [90.0, 0.0], "length": [100.0, 100.0]})
     fig = interactive.holes_3d(collars, samples, "Au", depth_scale=0.5, value_title="Au g/t")
     assert len(fig.data) == 4
     assert list(fig.data[0].z) == pytest.approx([1000, 950])           # vertical hole, half scale
