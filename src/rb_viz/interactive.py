@@ -275,6 +275,8 @@ def holes_3d(collars: pl.DataFrame, intervals: pl.DataFrame, value: str, *, hole
     bar_drawn = False
     for c in collars.iter_rows(named=True):
         hole_id = c[hole]
+        # a missing number is null in polars; as NaN it leaves a gap, as it did with pandas
+        c = {**c, **{k: np.nan if c[k] is None else c[k] for k in ("x", "y", "z", "length")}}
         dx, dy, dz = offset(c, c["length"] * depth_scale)
         fig.add_trace(go.Scatter3d(x=[c["x"], c["x"] + dx], y=[c["y"], c["y"] + dy], z=[c["z"], c["z"] + dz],
                                    mode="lines+text", text=[str(hole_id), ""], textposition="top center",

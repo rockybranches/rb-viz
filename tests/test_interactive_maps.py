@@ -124,3 +124,13 @@ def test_holes_3d(samples):
     assert len(fig.data[1].x) == 19                                    # the zero Au is left out
     assert fig.data[1].marker.colorbar.title.text == "Au g/t"
     assert fig.data[3].marker.colorbar.title.text is None              # one colour bar only
+
+
+def test_holes_3d_missing_collar_numbers(samples):
+    # a null length or coordinate leaves a gap (NaN) instead of stopping the figure
+    collars = pl.DataFrame({"hole": ["R1", "R9"], "x": [0.0, None], "y": [0.0, 0.0], "z": [1000.0, 1000.0],
+                            "azimuth": [0.0, 90.0], "inclination": [90.0, 0.0], "length": [None, 100.0]})
+    fig = interactive.holes_3d(collars, samples, "Au")
+    assert len(fig.data) == 4
+    assert fig.data[0].z[0] == 1000 and np.isnan(fig.data[0].z[1])     # no length: the far end is missing
+    assert np.isnan(np.asarray(fig.data[2].x, dtype=float)).all()      # no easting: nowhere to draw the hole
