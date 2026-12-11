@@ -6,8 +6,9 @@ global rc settings, and leaves saving and closing to the caller.
 from collections.abc import Callable, Mapping, Sequence
 
 import numpy as np
-import pandas as pd
+import polars as pl
 
+from ._frames import floats, labelled
 from .palette import Scheme, lithology_color, theme
 from .style import _series, diverging_cmap, matplotlib_rc
 
@@ -18,37 +19,48 @@ def _pyplot():
     return plt
 
 
-def ranked_bars(values: pd.Series, *, xlabel: str = "", title: str = "", limit: int | None = None,
-                annotate_from: float | None = None, sort: bool = True, scheme: Scheme = "light",
-                figsize: tuple[float, float] | None = None):
+def _ranked(values: pl.DataFrame, label: str | None, sort: bool, limit: int | None) -> tuple[list[str], np.ndarray]:
+    """Labels and values of a ranked-bar table, largest first; missing values are left out."""
+    names, rest = labelled(values, label)
+    if rest.width != 1:
+        raise ValueError(f"ranked_bars needs one value column beside the labels; got {rest.columns}")
+    numbers = floats(rest.to_series())
+    order = np.flatnonzero(~np.isnan(numbers))
+    if sort:
+        order = order[np.argsort(-numbers[order], kind="stable")]  # ties keep the table's order
+    if limit is not None:
+        order = order[:limit]
+    return [names[i] for i in order], numbers[order]
+
+
+def ranked_bars(values: pl.DataFrame, *, label: str | None = None, xlabel: str = "", title: str = "",
+                limit: int | None = None, annotate_from: float | None = None, sort: bool = True,
+                scheme: Scheme = "light", figsize: tuple[float, float] | None = None):
     """Horizontal bars, largest at the top: R² by element, mean co-enrichment, and the like.
 
-    values: one number per label (the index). Missing values are left out.
+    values: two columns, the labels and one number per label. The labels are the `label` column,
+    or the first column when it holds text. Missing values are left out.
     limit: draw only the top n. annotate_from: write the value beside bars at or above this.
     """
     plt = _pyplot()
-    shown = values.dropna()
-    if sort:
-        shown = shown.sort_values(ascending=False)
-    if limit is not None:
-        shown = shown.iloc[:limit]
-    shown = shown.iloc[::-1]  # barh draws the first row at the bottom
+    names, numbers = _ranked(values, label, sort, limit)
+    names, numbers = names[::-1], numbers[::-1]  # barh draws the first row at the bottom
     with plt.rc_context(matplotlib_rc(scheme)):
-        fig, ax = plt.subplots(figsize=figsize or (6, max(2.0, 0.28 * len(shown) + 1.2)))
-        ax.barh([str(i) for i in shown.index], shown.to_numpy(), height=0.7, color=_series(scheme)[0])
+        fig, ax = plt.subplots(figsize=figsize or (6, max(2.0, 0.28 * len(names) + 1.2)))
+        ax.barh(names, numbers, height=0.7, color=_series(scheme)[0])
         ax.grid(axis="y", visible=False)
         ax.set_xlabel(xlabel)
         ax.set_title(title)
-        if annotate_from is not None and len(shown):
-            pad = 0.01 * float(np.nanmax(np.abs(shown.to_numpy())) or 1)
-            for y, v in enumerate(shown.to_numpy()):
+        if annotate_from is not None and len(names):
+            pad = 0.01 * float(np.nanmax(np.abs(numbers)) or 1)
+            for y, v in enumerate(numbers):
                 if v >= annotate_from:
                     ax.text(v + pad, y, f"{v:.2f}", va="center", fontsize=8, color=theme(scheme)["ink-2"])
         fig.tight_layout()
     return fig
 
 
-def depth_profiles(profiles: Mapping[str, pd.DataFrame], *, depth: str = "DepthToTop", value: str = "weights",
+def depth_profiles(profiles: Mapping[str, pl.DataFrame], *, depth: str = "DepthToTop", value: str = "weights",
                    thickness: float | None = None, xlabel: str = "weight", ylabel: str = "depth",
                    xlim: tuple[float, float] | None = (0, 1), title: str = "", scheme: Scheme = "light",
                    panel_size: tuple[float, float] = (2.3, 7)):
@@ -65,13 +77,13 @@ def depth_profiles(profiles: Mapping[str, pd.DataFrame], *, depth: str = "DepthT
         fig, axes = plt.subplots(1, len(profiles), figsize=(panel_size[0] * len(profiles), panel_size[1]),
                                  sharey=True, squeeze=False)
         for ax, (name, df) in zip(axes[0], profiles.items()):
-            d = df[depth].to_numpy(dtype=float)
+            d = floats(df[depth])
             height = thickness
             if height is None:
                 steps = np.diff(np.sort(d))
                 steps = steps[steps > 0]
                 height = 0.9 * float(np.median(steps)) if len(steps) else 1.0
-            ax.barh(d, df[value].to_numpy(dtype=float), height=height, align="edge", color=_series(scheme)[0])
+            ax.barh(d, floats(df[value]), height=height, align="edge", color=_series(scheme)[0])
             ax.set_title(str(name))
             ax.set_xlabel(xlabel)
             if xlim is not None:
@@ -84,12 +96,15 @@ def depth_profiles(profiles: Mapping[str, pd.DataFrame], *, depth: str = "DepthT
     return fig
 
 
-def line_series(frame: pd.DataFrame, *, xlabel: str = "", ylabel: str = "", legend_title: str = "",
-                logx: bool = False, invert_x: bool = False, ylim: tuple[float, float] | None = None,
-                mark_x: Mapping[float, str] | None = None, title: str = "", scheme: Scheme = "light",
-                figsize: tuple[float, float] = (7, 4.5)):
-    """One line per row of `frame` across its columns (the x values): sensitivity curves.
+def line_series(frame: pl.DataFrame, *, label: str | None = None, xlabel: str = "", ylabel: str = "",
+                legend_title: str = "", logx: bool = False, invert_x: bool = False,
+                ylim: tuple[float, float] | None = None, mark_x: Mapping[float, str] | None = None,
+                title: str = "", scheme: Scheme = "light", figsize: tuple[float, float] = (7, 4.5)):
+    """One line per row of `frame` across its value columns (the x values): sensitivity curves.
 
+    The lines are named by the `label` column, or by the first column when it holds text. Every
+    other column is one x value, named by that value ("3000", "100.0"); if the names are not
+    all numbers they are used as categories, in column order.
     At most six rows get distinct colours; with more, split the chart. mark_x: x value → label,
     drawn as dashed vertical lines (e.g. the default parameter value).
     """
@@ -97,11 +112,17 @@ def line_series(frame: pd.DataFrame, *, xlabel: str = "", ylabel: str = "", lege
     colors = _series(scheme)
     if len(frame) > len(colors):
         raise ValueError(f"line_series draws at most {len(colors)} lines; got {len(frame)}")
+    names, rest = labelled(frame, label)
+    try:
+        xs = [float(c) for c in rest.columns]
+    except ValueError:
+        xs = list(rest.columns)
+    rows = np.column_stack([floats(rest[c]) for c in rest.columns]) if rest.width else np.empty((len(names), 0))
     t = theme(scheme)
     with plt.rc_context(matplotlib_rc(scheme)):
         fig, ax = plt.subplots(figsize=figsize)
-        for color, (name, row) in zip(colors, frame.iterrows()):
-            ax.plot(frame.columns, row.to_numpy(), color=color, linewidth=2, marker="o", markersize=5, label=str(name))
+        for color, name, row in zip(colors, names, rows):
+            ax.plot(xs, row, color=color, linewidth=2, marker="o", markersize=5, label=name)
         if logx:
             ax.set_xscale("log")
         if invert_x:
@@ -121,23 +142,38 @@ def line_series(frame: pd.DataFrame, *, xlabel: str = "", ylabel: str = "", lege
     return fig
 
 
-def correlation_heatmap(corr: pd.DataFrame, *, title: str = "", annotate: bool | None = None,
-                        scheme: Scheme = "light", figsize: tuple[float, float] | None = None):
+def _matrix(corr: pl.DataFrame, label: str | None) -> tuple[list[str], list[str], np.ndarray]:
+    """Row labels, column labels and values of a correlation table."""
+    rows, rest = labelled(corr, label)
+    if label is None and rest.width == corr.width:  # no label column: `pl.DataFrame.corr()` output
+        rows = list(rest.columns)[:rest.height] + rows[rest.width:]
+    values = (np.column_stack([floats(rest[c]) for c in rest.columns]) if rest.width
+              else np.empty((rest.height, 0)))
+    return rows, list(rest.columns), values
+
+
+def correlation_heatmap(corr: pl.DataFrame, *, label: str | None = None, title: str = "",
+                        annotate: bool | None = None, scheme: Scheme = "light",
+                        figsize: tuple[float, float] | None = None):
     """A correlation matrix, −1 to 1, two hues around a neutral middle. Missing cells stay blank.
 
+    corr: one column per variable and one row per variable. The rows are named by the `label`
+    column, or by the first column when it holds text; without one (as `pl.DataFrame.corr()`
+    returns it) the rows take the column names, in order.
     annotate: write r in each cell; by default only for matrices up to 12 × 12.
     """
     plt = _pyplot()
-    n = len(corr)
+    row_names, column_names, values = _matrix(corr, label)
+    n = len(row_names)
     annotate = n <= 12 if annotate is None else annotate
     t = theme(scheme)
     with plt.rc_context(matplotlib_rc(scheme)):
         side = max(3.5, 0.42 * n + 1.6)
         fig, ax = plt.subplots(figsize=figsize or (side + 0.8, side))
-        image = ax.imshow(np.ma.masked_invalid(corr.to_numpy(dtype=float)), vmin=-1, vmax=1, cmap=diverging_cmap(scheme))
+        image = ax.imshow(np.ma.masked_invalid(values), vmin=-1, vmax=1, cmap=diverging_cmap(scheme))
         ax.grid(False)
-        ax.set_xticks(range(n), [str(c) for c in corr.columns], rotation=90 if n > 8 else 0)
-        ax.set_yticks(range(n), [str(i) for i in corr.index])
+        ax.set_xticks(range(n), column_names, rotation=90 if n > 8 else 0)
+        ax.set_yticks(range(n), row_names)
         ax.set_xticks(np.arange(n + 1) - 0.5, minor=True)
         ax.set_yticks(np.arange(n + 1) - 0.5, minor=True)
         ax.grid(which="minor", color=t["surface"], linewidth=1.5)  # thin gaps between cells
@@ -147,8 +183,8 @@ def correlation_heatmap(corr: pd.DataFrame, *, title: str = "", annotate: bool |
         if annotate:
             for i in range(n):
                 for j in range(n):
-                    v = corr.iat[i, j]
-                    if pd.notna(v):
+                    v = values[i, j]
+                    if not np.isnan(v):
                         ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=8,
                                 color="#ffffff" if abs(v) > 0.6 else t["ink"])
         fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04, label="r")
@@ -157,7 +193,7 @@ def correlation_heatmap(corr: pd.DataFrame, *, title: str = "", annotate: bool |
     return fig
 
 
-def strip_log(intervals: pd.DataFrame, columns: Sequence[str], *, top: str = "from", base: str = "to",
+def strip_log(intervals: pl.DataFrame, columns: Sequence[str], *, top: str = "from", base: str = "to",
               category: str | None = None, category_color: Callable[[str], str] = lithology_color,
               log: bool = False, depth_label: str = "depth", titles: Mapping[str, str] | None = None,
               title: str = "", scheme: Scheme = "light", figsize: tuple[float, float] | None = None):
@@ -171,8 +207,8 @@ def strip_log(intervals: pd.DataFrame, columns: Sequence[str], *, top: str = "fr
     log: log x-axes for tracks whose values are all positive.
     """
     plt = _pyplot()
-    df = intervals.sort_values(top)
-    tops, bases = df[top].to_numpy(dtype=float), df[base].to_numpy(dtype=float)
+    df = intervals.sort(top, maintain_order=True)
+    tops, bases = floats(df[top]), floats(df[base])
     titles = dict(titles or {})
     n = len(columns) + (1 if category else 0)
     if n == 0:
@@ -186,10 +222,10 @@ def strip_log(intervals: pd.DataFrame, columns: Sequence[str], *, top: str = "fr
         axes = list(axes[0])
         if category:
             ax = axes.pop(0)
-            labels = df[category]
+            labels = df[category].to_list()
             seen: dict[str, str] = {}
             for a, b, label in zip(tops, bases, labels):
-                if pd.isna(label) or label == "":
+                if label is None or label == "":
                     continue
                 color = seen.setdefault(str(label), category_color(str(label)))
                 ax.axhspan(a, b, color=color, linewidth=0)
@@ -202,7 +238,7 @@ def strip_log(intervals: pd.DataFrame, columns: Sequence[str], *, top: str = "fr
         else:
             axes_first = axes[0]
         for ax, column in zip(axes, columns):
-            x, y = _steps(tops, bases, df[column].to_numpy(dtype=float))
+            x, y = _steps(tops, bases, floats(df[column]))
             ax.fill_betweenx(y, 0, x, color=series, alpha=0.2, linewidth=0)
             ax.plot(x, y, color=series, linewidth=1.2)
             finite = x[np.isfinite(x)]

@@ -8,11 +8,12 @@ authors = [{ name = "Robbie Capps", email = "rocapp@gmail.com" }]
 dependencies = [
     "matplotlib>=3.8",
     "numpy>=2.0",
-    "pandas>=2.2",
+    "polars>=1.0.0",
 ]
 
 [project.optional-dependencies]
-plotly = ["plotly>=5.24"]
+# plotly 6 reads polars tables directly; plotly 5's express functions needed pandas
+plotly = ["plotly>=6.0"]
 maps = [
     "branca",
     "folium",
@@ -41,10 +42,12 @@ notebooks = [
 [tool.uv]
 # rb-rimrock needs Python >= 3.12
 environments = ["python_version >= '3.12'"]
+# rb-rimrock pins rb-viz to a commit on GitHub; in this repository rb-viz is the checkout itself
+no-sources-package = ["rb-viz"]
 
 [tool.uv.sources]
-# private repo; pinned to main after rb-rimrock PR #2 was merged
-rb-rimrock = { git = "https://github.com/rockybranches/rb-rimrock", rev = "2ee7d478e593a9f374f5509b4bc9bcba4a6d2890" }
+# private repo; pinned to the commit where its tables became polars (branch polars-migration)
+rb-rimrock = { git = "https://github.com/rockybranches/rb-rimrock", rev = "8e0ee9d71bb557af3e5cb0d8801dba5f920ed171" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
