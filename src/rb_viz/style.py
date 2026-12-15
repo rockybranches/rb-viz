@@ -40,8 +40,10 @@ def rc_context(scheme: Scheme = "light"):
     interactive = matplotlib.is_interactive()
     try:
         with plt.rc_context(matplotlib_rc(scheme)):
-            yield
-            interactive = matplotlib.is_interactive()
+            try:
+                yield
+            finally:  # also when the block raises, and before the rc settings are put back
+                interactive = matplotlib.is_interactive()
     finally:
         matplotlib.interactive(interactive)
 

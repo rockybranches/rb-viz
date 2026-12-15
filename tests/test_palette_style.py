@@ -85,3 +85,16 @@ def test_rc_context_restores_style_but_keeps_interactive_mode():
         assert matplotlib.rcParams["axes.grid"] == grid
     finally:
         matplotlib.interactive(was)
+
+
+def test_rc_context_keeps_interactive_mode_when_the_block_raises():
+    was = matplotlib.is_interactive()
+    try:
+        matplotlib.interactive(False)
+        with pytest.raises(RuntimeError):
+            with style.rc_context():
+                matplotlib.interactive(True)
+                raise RuntimeError("drawing failed")
+        assert matplotlib.is_interactive()
+    finally:
+        matplotlib.interactive(was)
