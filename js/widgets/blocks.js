@@ -49,8 +49,11 @@ export function dataTable(table, columns, rows, options = {}) {
         `<td class="${c.numeric ? "num" : ""} ${c.className ? esc(c.className(r)) : ""}">${c.cell ? c.cell(r) : r[c.key] == null ? "" : fmt(r[c.key])}</td>`).join("")}</tr>`).join("")}</tbody>`;
     table.querySelectorAll("th[data-key]").forEach((th) => {
       th.querySelector("button").onclick = () => {
-        state.sort = { key: th.dataset.key, dir: state.sort?.key === th.dataset.key ? -state.sort.dir : 1 };
+        const key = th.dataset.key;
+        state.sort = { key, dir: state.sort?.key === key ? -state.sort.dir : 1 };
         draw();
+        // drawing replaced the heading that was clicked: keep keyboard focus on its successor
+        [...table.querySelectorAll("th[data-key]")].find((h) => h.dataset.key === key)?.querySelector("button").focus();
       };
     });
     if (state.onRow) {

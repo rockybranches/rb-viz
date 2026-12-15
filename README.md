@@ -73,10 +73,10 @@ Every release is served by [jsDelivr](https://www.jsdelivr.com/?docs=gh) from th
 tag, at `https://cdn.jsdelivr.net/gh/rockybranches/rb-viz@<version>/dist/<file>`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rockybranches/rb-viz@0.3.0/dist/rb-viz.min.css"
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rockybranches/rb-viz@0.3.1/dist/rb-viz.min.css"
       integrity="sha384-NSM3TJoe8+1Q3t2z6YMheVBfBg7ANKMqENmuF4A0aePPyv/lvCrcdsL/ue/8fdHd" crossorigin="anonymous">
-<script src="https://cdn.jsdelivr.net/gh/rockybranches/rb-viz@0.3.0/dist/rb-viz.min.js"
-        integrity="sha384-FQm34Shmf0OFxB4jckHWgYcdzL37KXloQ3M02WgjKBl09Zt1+vqhnUit4oB08RUY" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/gh/rockybranches/rb-viz@0.3.1/dist/rb-viz.min.js"
+        integrity="sha384-gSIf5talUctImpCyfqYLWA0YXq22dAFKcByzSXP/Q3y+H0a6j1QELPsQEJVSyAvQ" crossorigin="anonymous"></script>
 ```
 
 `npm run cdn:snippet` prints these tags for the version you have checked out; each release's
@@ -85,11 +85,11 @@ notes on GitHub carry them too, and `dist/cdn.json` lists every file with its ha
 | File | What |
 |---|---|
 | `rb-viz.min.js` | classic script, minified; defines the global `RBViz` |
-| `rb-viz.esm.min.js` | ES module, minified: `import { draw } from "https://cdn.jsdelivr.net/gh/rockybranches/rb-viz@0.3.0/dist/rb-viz.esm.min.js"` |
+| `rb-viz.esm.min.js` | ES module, minified: `import { draw } from "https://cdn.jsdelivr.net/gh/rockybranches/rb-viz@0.3.1/dist/rb-viz.esm.min.js"` |
 | `rb-viz.min.css` | stylesheet, minified |
 | `rb-viz.js`, `rb-viz.esm.js`, `rb-viz.css` | the same, readable |
 
-- **Use a full version (`@0.3.0`) with the `integrity` attribute.** That address never changes
+- **Use a full version (`@0.3.1`) with the `integrity` attribute.** That address never changes
   and is cached for a year; with the hash, the browser refuses anything but the released file.
 - `@0.3`, `@0` and `@latest` follow new releases (within a day or so). Handy for a quick
   prototype, but leave `integrity` off, since the file behind the address changes.

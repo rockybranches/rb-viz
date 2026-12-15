@@ -1,30 +1,30 @@
 {
-  "version": "0.3.0",
-  "base": "https://cdn.jsdelivr.net/gh/rockybranches/rb-viz@0.3.0/dist/",
+  "version": "0.3.1",
+  "base": "https://cdn.jsdelivr.net/gh/rockybranches/rb-viz@0.3.1/dist/",
   "files": {
     "rb-viz.css": {
       "integrity": "sha384-svZEFkJ5xpqcSkRlZEKod49pyZRhQn9im2n0XyDaLkTOc6uJTfzqvE7eCJpILhCS",
       "bytes": 16347
     },
     "rb-viz.esm.js": {
-      "integrity": "sha384-g5RJ+HNTRfz2q7tW5FQomwNVVEbEtRygvcjWVKbUUHZZuUns8mb5XqIb3lhkuINy",
-      "bytes": 47155
+      "integrity": "sha384-a5ZR+04WHF0G+I24YpoJ0IkuRJ/zImu10Dwa5H7R8KdXW9w6EYT7edNYPA4jOaNP",
+      "bytes": 47345
     },
     "rb-viz.esm.min.js": {
-      "integrity": "sha384-D6oe6jx30FxDA+w83WuqpIN7vcnl0vdaXvdiElTiZuivM42gnjz4OyyB1AHjJGH8",
-      "bytes": 30431
+      "integrity": "sha384-eKlP/OMT6H9nbhSPv/gY58W8xrK1HcMQ90L0hKTLpb8OpKRtmPRxqwJjeDYQP11Y",
+      "bytes": 30535
     },
     "rb-viz.js": {
-      "integrity": "sha384-SkZyZhyG/kmqUGXABA/JjdHjwFHlYsRRn7OvLKji+3/x8QqujAeAF6cl7q3B7gVz",
-      "bytes": 51888
+      "integrity": "sha384-VRePEm71HLH6uky3eey+78F1m3fEajOSVNgtazD6twGD285yfp1W/3E4R+6K6weW",
+      "bytes": 52094
     },
     "rb-viz.min.css": {
       "integrity": "sha384-NSM3TJoe8+1Q3t2z6YMheVBfBg7ANKMqENmuF4A0aePPyv/lvCrcdsL/ue/8fdHd",
       "bytes": 12852
     },
     "rb-viz.min.js": {
-      "integrity": "sha384-FQm34Shmf0OFxB4jckHWgYcdzL37KXloQ3M02WgjKBl09Zt1+vqhnUit4oB08RUY",
-      "bytes": 30970
+      "integrity": "sha384-gSIf5talUctImpCyfqYLWA0YXq22dAFKcByzSXP/Q3y+H0a6j1QELPsQEJVSyAvQ",
+      "bytes": 31074
     }
   }
 }

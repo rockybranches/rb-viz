@@ -1,6 +1,6 @@
 {
   "name": "@rockybranches/rb-viz",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Shared data visualization components for rockybranches projects",
   "type": "module",
   "main": "dist/rb-viz.esm.js",
