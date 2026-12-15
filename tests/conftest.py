@@ -3,7 +3,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import numpy as np
-import pandas as pd
+import polars as pl
 import pytest
 
 
@@ -20,8 +20,8 @@ def intervals():
     """A 100 ft hole in 5 ft samples with a 10 ft gap and one sample that was not assayed."""
     rng = np.random.default_rng(0)
     tops = np.array([t for t in range(0, 100, 5) if t not in (40, 45)], dtype=float)
-    df = pd.DataFrame({"from": tops, "to": tops + 5, "Au": rng.lognormal(-3, 1, len(tops)),
-                       "Ag": rng.lognormal(0, 1, len(tops)),
-                       "lith": np.where(tops < 30, "Shale", "Chert")})
-    df.loc[3, "Au"] = np.nan
-    return df
+    au = rng.lognormal(-3, 1, len(tops))
+    ag = rng.lognormal(0, 1, len(tops))
+    au[3] = np.nan
+    return pl.DataFrame({"from": tops, "to": tops + 5, "Au": au, "Ag": ag,
+                         "lith": np.where(tops < 30, "Shale", "Chert")})
