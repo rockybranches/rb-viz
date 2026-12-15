@@ -10,7 +10,7 @@ import polars as pl
 
 from ._frames import floats, labelled
 from .palette import Scheme, lithology_color, theme
-from .style import _series, diverging_cmap, matplotlib_rc
+from .style import _series, diverging_cmap, rc_context
 
 
 def _pyplot():
@@ -45,7 +45,7 @@ def ranked_bars(values: pl.DataFrame, *, label: str | None = None, xlabel: str =
     plt = _pyplot()
     names, numbers = _ranked(values, label, sort, limit)
     names, numbers = names[::-1], numbers[::-1]  # barh draws the first row at the bottom
-    with plt.rc_context(matplotlib_rc(scheme)):
+    with rc_context(scheme):
         fig, ax = plt.subplots(figsize=figsize or (6, max(2.0, 0.28 * len(names) + 1.2)))
         ax.barh(names, numbers, height=0.7, color=_series(scheme)[0])
         ax.grid(axis="y", visible=False)
@@ -73,7 +73,7 @@ def depth_profiles(profiles: Mapping[str, pl.DataFrame], *, depth: str = "DepthT
     plt = _pyplot()
     if not profiles:
         raise ValueError("depth_profiles needs at least one profile")
-    with plt.rc_context(matplotlib_rc(scheme)):
+    with rc_context(scheme):
         fig, axes = plt.subplots(1, len(profiles), figsize=(panel_size[0] * len(profiles), panel_size[1]),
                                  sharey=True, squeeze=False)
         for ax, (name, df) in zip(axes[0], profiles.items()):
@@ -119,7 +119,7 @@ def line_series(frame: pl.DataFrame, *, label: str | None = None, xlabel: str = 
         xs = list(rest.columns)
     rows = np.column_stack([floats(rest[c]) for c in rest.columns]) if rest.width else np.empty((len(names), 0))
     t = theme(scheme)
-    with plt.rc_context(matplotlib_rc(scheme)):
+    with rc_context(scheme):
         fig, ax = plt.subplots(figsize=figsize)
         for color, name, row in zip(colors, names, rows):
             ax.plot(xs, row, color=color, linewidth=2, marker="o", markersize=5, label=name)
@@ -167,7 +167,7 @@ def correlation_heatmap(corr: pl.DataFrame, *, label: str | None = None, title: 
     n = len(row_names)
     annotate = n <= 12 if annotate is None else annotate
     t = theme(scheme)
-    with plt.rc_context(matplotlib_rc(scheme)):
+    with rc_context(scheme):
         side = max(3.5, 0.42 * n + 1.6)
         fig, ax = plt.subplots(figsize=figsize or (side + 0.8, side))
         image = ax.imshow(np.ma.masked_invalid(values), vmin=-1, vmax=1, cmap=diverging_cmap(scheme))
@@ -215,7 +215,7 @@ def strip_log(intervals: pl.DataFrame, columns: Sequence[str], *, top: str = "fr
         raise ValueError("strip_log needs at least one column or a category")
     t = theme(scheme)
     series = _series(scheme)[0]
-    with plt.rc_context(matplotlib_rc(scheme)):
+    with rc_context(scheme):
         widths = ([0.5] if category else []) + [1.0] * len(columns)
         fig, axes = plt.subplots(1, n, figsize=figsize or (1.2 + 1.9 * sum(widths), 9), sharey=True,
                                  squeeze=False, gridspec_kw={"width_ratios": widths})

@@ -14,6 +14,10 @@
 - Python: the `plotly` extra needs plotly 6 or newer, which reads polars tables directly.
 - `rb_viz.maps` is unchanged: it takes GeoPandas objects, which are built on pandas.
 
+### Fixed
+- In Jupyter only the first matplotlib figure of a notebook was shown: the figure functions turned
+  interactive mode off again after drawing. They now use `style.rc_context()`, which leaves it alone.
+
 ## 0.3.0
 
 rb-viz can be loaded from a CDN: jsDelivr serves each release from this repository's tag at
