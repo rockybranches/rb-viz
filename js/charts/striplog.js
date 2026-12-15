@@ -57,9 +57,10 @@ export function stepRuns(intervals, tolerance = 1e-6) {
 export function stripLog(tracks, { depthTitle = "Depth", selected = null, maxTracks = Infinity, theme = currentTheme() } = {}) {
   let kept = 0;
   tracks = tracks.filter((t) => t.type === "category" || kept++ < maxTracks);
-  const all = tracks.flatMap((t) => t.intervals);
-  const bottom = all.length ? Math.max(...all.map(base)) : 1;
-  const top = all.length ? Math.min(...all.map((iv) => iv.from)) : 0;
+  // a loop, not Math.max(...values): a long hole has more intervals than a call takes arguments
+  let bottom = -Infinity, top = Infinity;
+  for (const t of tracks) for (const iv of t.intervals) { bottom = Math.max(bottom, base(iv)); top = Math.min(top, iv.from); }
+  if (bottom === -Infinity) { bottom = 1; top = 0; }
   const pad = Math.max(1, (bottom - top) * 0.01);
   const layout = baseLayout({ margin: { l: 58, r: 8, t: 34, b: 30 }, showlegend: false, hovermode: "y unified", dragmode: "zoom", bargap: 0 }, theme);
   layout.yaxis = axis({ range: [bottom + pad, Math.min(0, top) - pad], zeroline: false, title: depthTitle,

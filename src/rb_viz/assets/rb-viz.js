@@ -1,4 +1,4 @@
-/* rb-viz 0.3.0: https://github.com/rockybranches/rb-viz */
+/* rb-viz 0.3.1: https://github.com/rockybranches/rb-viz */
 var RBViz = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -418,9 +418,15 @@ var RBViz = (() => {
   function stripLog(tracks, { depthTitle = "Depth", selected = null, maxTracks = Infinity, theme = currentTheme() } = {}) {
     let kept = 0;
     tracks = tracks.filter((t) => t.type === "category" || kept++ < maxTracks);
-    const all = tracks.flatMap((t) => t.intervals);
-    const bottom = all.length ? Math.max(...all.map(base)) : 1;
-    const top = all.length ? Math.min(...all.map((iv) => iv.from)) : 0;
+    let bottom = -Infinity, top = Infinity;
+    for (const t of tracks) for (const iv of t.intervals) {
+      bottom = Math.max(bottom, base(iv));
+      top = Math.min(top, iv.from);
+    }
+    if (bottom === -Infinity) {
+      bottom = 1;
+      top = 0;
+    }
     const pad = Math.max(1, (bottom - top) * 0.01);
     const layout = baseLayout({ margin: { l: 58, r: 8, t: 34, b: 30 }, showlegend: false, hovermode: "y unified", dragmode: "zoom", bargap: 0 }, theme);
     layout.yaxis = axis({
@@ -1203,8 +1209,10 @@ var RBViz = (() => {
       <tbody>${drawn.map((r, i) => `<tr ${state2.onRow ? `class="clickable" tabindex="0" data-i="${i}"` : ""}>${columns.map((c) => `<td class="${c.numeric ? "num" : ""} ${c.className ? esc(c.className(r)) : ""}">${c.cell ? c.cell(r) : r[c.key] == null ? "" : fmt(r[c.key])}</td>`).join("")}</tr>`).join("")}</tbody>`;
       table.querySelectorAll("th[data-key]").forEach((th) => {
         th.querySelector("button").onclick = () => {
-          state2.sort = { key: th.dataset.key, dir: state2.sort?.key === th.dataset.key ? -state2.sort.dir : 1 };
+          const key = th.dataset.key;
+          state2.sort = { key, dir: state2.sort?.key === key ? -state2.sort.dir : 1 };
           draw2();
+          [...table.querySelectorAll("th[data-key]")].find((h) => h.dataset.key === key)?.querySelector("button").focus();
         };
       });
       if (state2.onRow) {

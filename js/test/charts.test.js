@@ -153,3 +153,9 @@ test("compareCells: numbers, natural text order, empty last", () => {
   assert.ok(V.compareCells(null, 1) > 0);
   assert.ok(V.compareCells(1, null, -1) < 0);
 });
+
+test("stripLog takes a hole with more intervals than a function call takes arguments", () => {
+  const intervals = Array.from({ length: 300000 }, (_, i) => ({ from: i, to: i + 1, value: 1 }));
+  const { layout } = V.stripLog([{ type: "value", title: "Au", intervals }], { theme });
+  assert.ok(layout.yaxis.range[0] >= 300000 && layout.yaxis.range[1] <= 0);
+});

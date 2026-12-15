@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 ### Changed
 - Python: the figure functions take polars tables instead of pandas ones, and `polars` replaces
@@ -15,6 +15,10 @@
 - `rb_viz.maps` is unchanged: it takes GeoPandas objects, which are built on pandas.
 
 ### Fixed
+- `stripLog` no longer fails with a RangeError on a hole with around 100,000 or more intervals
+  across its tracks.
+- `dataTable`: sorting from the keyboard keeps focus on the heading, so it can be pressed again to
+  reverse the sort.
 - In Jupyter only the first matplotlib figure of a notebook was shown: the figure functions turned
   interactive mode off again after drawing. They now use `style.rc_context()`, which leaves it alone.
 
